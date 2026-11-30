@@ -128,6 +128,109 @@ function hafizaKaydet(h) {
 }
 const hafiza = hafizaYukle();
 
+// =====================================================
+//  ROBOT (ESP32) — yüz, mesaj, not, sayfa komutları
+// =====================================================
+const ROBOT_ANAHTAR = "mark3_robot";
+const robot = { acik: true, adres: "http://robot.local" };
+try { Object.assign(robot, JSON.parse(localStorage.getItem(ROBOT_ANAHTAR)) || {}); } catch (e) {}
+function robotKaydet() { try { localStorage.setItem(ROBOT_ANAHTAR, JSON.stringify(robot)); } catch (e) {} }
+
+// Robotun yüz numaraları (Arduino'daki sıra ile aynı)
+const YUZLER = {
+  normal: 0, mutlu: 1, saskin: 2, kizgin: 3, uykulu: 4, uzgun: 5,
+  asik: 6, merakli: 7, supheli: 8, sikilmis: 9, "bas donmus": 10, goz: 11
+};
+const SAYFALAR = { yuz: 0, saat: 1, terazi: 2, sicaklik: 3, veri: 4, not: 5 };
+
+// OLED fontu Türkçe karakter göstermez
+function trTemiz(s) {
+  return s.replace(/[çğıöşüÇĞİÖŞÜ]/g, c => "cgiosuCGIOSU"["çğıöşüÇĞİÖŞÜ".indexOf(c)]);
+}
+
+// Robota istek at. Tarayıcı CORS yüzünden cevabı okuyamaz (no-cors), ama istek gider.
+async function robotGonder(yol, par) {
+  if (!robot.acik) return false;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 3000);
+  try {
+    await fetch(robot.adres.replace(/\/+$/, "") + yol + "?" + new URLSearchParams(par),
+      { mode: "no-cors", signal: ctl.signal, cache: "no-store" });
+    return true;
+  } catch (e) { return false; } finally { clearTimeout(t); }
+}
+
+// Asistanın cevabına göre robotun yüzü değişir (sessizce, hata göstermez)
+function duyguBul(m) {
+  const s = m.toLocaleLowerCase("tr");
+  if (s.startsWith("hatırlatma")) return null;   // ayrıca işleniyor
+  if (/ulaşılamadı|bulamadım|anlayamadım|bilmiyorum|bulunamadı|yok patron|dolu|sıfıra|yanlış/.test(s)) return YUZLER.uzgun;
+  if (/araştırılıyor|cevabı nedir|hangi şehir|ne yazayım|ne kadar süre/.test(s)) return YUZLER.merakli;
+  if (/öğrendim|alındı|silindi|tamam|sonuç|şu an|derece|hesap makinesi açıldı/.test(s)) return YUZLER.mutlu;
+  return null;
+}
+function robotTepki(metin) {
+  const y = duyguBul(metin);
+  if (y !== null) robotGonder("/face", { id: y, sure: 8 });
+}
+async function robotHatirlat(metin) {
+  await robotGonder("/face", { id: YUZLER.saskin, sure: 15 });   // önce yüz, sonra mesaj (yüz mesajı siler)
+  await robotGonder("/text", { msg: trTemiz("Hatirlatma: " + metin).slice(0, 63), sure: 15 });
+}
+
+const ROBOT_YARDIM = [
+  "Robot komutları:",
+  "robot yüz mutlu  (normal, mutlu, şaşkın, kızgın, uykulu, üzgün, aşık, meraklı, şüpheli, sıkılmış, baş dönmüş, göz kırpma)",
+  "robot mesaj <metin>  ·  robot not <metin>",
+  "robot sayfa saat  (yüz, saat, terazi, sıcaklık, veri, not)",
+  "robot test  ·  robot adres <ip>  ·  robot aç  ·  robot kapat"
+].join("\n");
+
+async function robotKomutu(soru, ham) {
+  const rest = trTemiz(soru.replace(/^robot\s*/, "")).trim();
+  const hamRest = ham.trim().replace(/^robot\s*/i, "");
+  const ulasilamadi = "Robota ulaşılamadı patron. Adresi kontrol et (robot adres <ip>). Sayfa https ise tarayıcı http isteğini engeller.";
+
+  if (!rest || rest === "yardim") return ROBOT_YARDIM;
+  if (rest === "kapat" || rest === "kapa") { robot.acik = false; robotKaydet(); return "Robot bağlantısı kapatıldı patron."; }
+  if (rest === "ac" || rest === "aktif") { robot.acik = true; robotKaydet(); return "Robot bağlantısı açıldı patron."; }
+  if (!robot.acik) return "Robot bağlantısı kapalı patron. Açmak için: robot aç";
+
+  if (rest.startsWith("adres")) {
+    let a = hamRest.replace(/^adres\s*/i, "").trim().replace(/\/+$/, "");
+    if (!a) return "Şu anki adres: " + robot.adres;
+    if (!/^https?:\/\//i.test(a)) a = "http://" + a;
+    robot.adres = a; robotKaydet();
+    return "Robot adresi ayarlandı: " + a;
+  }
+  if (rest === "test" || rest === "durum") {
+    return (await robotGonder("/face", { id: YUZLER.mutlu, sure: 5 })) ? "Robot cevap verdi patron." : ulasilamadi;
+  }
+  if (rest.startsWith("yuz")) {
+    const ad = rest.replace(/^yuz\s*/, "").trim();
+    const anahtar = Object.keys(YUZLER).find(k => ad === k || (k && ad.startsWith(k)));
+    if (!anahtar) return "Hangi yüz patron? Örnek: robot yüz mutlu";
+    return (await robotGonder("/face", { id: YUZLER[anahtar], sure: 20 })) ? "Robot yüzü değişti patron." : ulasilamadi;
+  }
+  if (rest.startsWith("mesaj")) {
+    const m = trTemiz(hamRest.replace(/^mesaj\s*/i, "")).trim();
+    if (!m) return "Ne yazayım patron? Örnek: robot mesaj merhaba";
+    return (await robotGonder("/text", { msg: m.slice(0, 63), sure: 8 })) ? "Mesaj robota gitti patron." : ulasilamadi;
+  }
+  if (rest.startsWith("not")) {
+    const m = trTemiz(hamRest.replace(/^not\s*/i, "")).trim();
+    if (!m) return "Ne yazayım patron? Örnek: robot not yarın toplantı var";
+    return (await robotGonder("/note", { msg: m.slice(0, 160) })) ? "Not robota gitti patron." : ulasilamadi;
+  }
+  if (rest.startsWith("sayfa")) {
+    const ad = rest.replace(/^sayfa\s*/, "").trim();
+    let id = /^\d$/.test(ad) ? parseInt(ad, 10) : SAYFALAR[Object.keys(SAYFALAR).find(k => ad.startsWith(k))];
+    if (id === undefined || id > 5) return "Hangi sayfa patron? yüz, saat, terazi, sıcaklık, veri veya not.";
+    return (await robotGonder("/page", { id })) ? "Robot sayfası değişti patron." : ulasilamadi;
+  }
+  return ROBOT_YARDIM;
+}
+
 // --- Mesaj ve ses ---
 function ekle(metin, sinif) {
   const d = document.createElement("div");
@@ -136,6 +239,7 @@ function ekle(metin, sinif) {
 }
 function konus(metin) {
   ekle(metin, "bot");
+  robotTepki(metin);
   if (!sesAcik || !("speechSynthesis" in window)) return;
   try {
     const u = new SpeechSynthesisUtterance(metin);
@@ -285,6 +389,7 @@ function notKomutu(soru, ham) {
     if (!metin) return "Ne yazayım patron? Örnek: not al süt al";
     if (notlar.length >= 200) return "Not defteri dolu patron, bazılarını silmelisin.";
     notlar.push(metin); depoYaz(NOTLAR, notlar);
+    robotGonder("/note", { msg: trTemiz(metin).slice(0, 160) });   // robotun not sayfasına da gönder
     return "Not alındı patron.";
   }
   return null;
@@ -315,7 +420,10 @@ function hatirlatKontrol() {
   const biten = hatirlar.filter(h => h.zaman <= simdi);
   if (!biten.length) return;
   hatirlar = hatirlar.filter(h => h.zaman > simdi); depoYaz(HAT, hatirlar);
-  biten.forEach(h => konus("Hatırlatma: " + h.metin + (simdi - h.zaman > 60000 ? " (saat " + saatStr(h.zaman) + " için kurulmuştu)" : "")));
+  biten.forEach(h => {
+    konus("Hatırlatma: " + h.metin + (simdi - h.zaman > 60000 ? " (saat " + saatStr(h.zaman) + " için kurulmuştu)" : ""));
+    robotHatirlat(h.metin);   // robotun ekranında da göster
+  });
 }
 setInterval(hatirlatKontrol, 1000);
 document.addEventListener("visibilitychange", hatirlatKontrol);
@@ -387,6 +495,7 @@ const YARDIM = [
   "dolar kaç  ·  100 euro kaç lira  ·  döviz",
   "not al <metin>  ·  notlarım  ·  not sil 2  ·  notları sil",
   "10 dakika sonra su içmemi hatırlat  ·  hatırlatıcılarım",
+  "robot yüz mutlu  ·  robot mesaj <metin>  ·  robot not <metin>  ·  robot yardım",
   "sessiz  ·  sesli  ·  pin değiştir"
 ].join("\n");
 
@@ -529,6 +638,7 @@ async function isle(ham) {
     if ((soru === "sessiz") === sesAcik) sesBtn.click();
     return ekle(sesAcik ? "Ses açıldı." : "Ses kapatıldı.", "sys");
   }
+  if (/^robot(\s|$)/.test(soru)) return konus(await robotKomutu(soru, ham));
   if (soru.includes("hava durumu")) {
     const sehir = soru.replace("hava durumu", "").trim();
     if (!sehir) { bekleyen = { tip: "sehir" }; return konus("Hangi şehir patron?"); }
