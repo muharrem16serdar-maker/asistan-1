@@ -164,7 +164,7 @@ async function robotGonder(yol, par) {
 function duyguBul(m) {
   const s = m.toLocaleLowerCase("tr");
   if (s.startsWith("hatırlatma")) return null;   // ayrıca işleniyor
-  if (/ulaşılamadı|bulamadım|anlayamadım|bilmiyorum|bulunamadı|yok patron|dolu|sıfıra|yanlış/.test(s)) return YUZLER.uzgun;
+  if (/ulaşılamadı|bulamadım|anlayamadım|bilmiyorum|bulunamadı|yok\.|dolu|sıfıra|yanlış/.test(s)) return YUZLER.uzgun;
   if (/araştırılıyor|cevabı nedir|hangi şehir|ne yazayım|ne kadar süre/.test(s)) return YUZLER.merakli;
   if (/öğrendim|alındı|silindi|tamam|sonuç|şu an|derece|hesap makinesi açıldı/.test(s)) return YUZLER.mutlu;
   return null;
@@ -189,12 +189,12 @@ const ROBOT_YARDIM = [
 async function robotKomutu(soru, ham) {
   const rest = trTemiz(soru.replace(/^robot\s*/, "")).trim();
   const hamRest = ham.trim().replace(/^robot\s*/i, "");
-  const ulasilamadi = "Robota ulaşılamadı patron. Adresi kontrol et (robot adres <ip>). Sayfa https ise tarayıcı http isteğini engeller.";
+  const ulasilamadi = "Robota ulaşılamadı. Adresi kontrol et (robot adres <ip>). Sayfa https ise tarayıcı http isteğini engeller.";
 
   if (!rest || rest === "yardim") return ROBOT_YARDIM;
-  if (rest === "kapat" || rest === "kapa") { robot.acik = false; robotKaydet(); return "Robot bağlantısı kapatıldı patron."; }
-  if (rest === "ac" || rest === "aktif") { robot.acik = true; robotKaydet(); return "Robot bağlantısı açıldı patron."; }
-  if (!robot.acik) return "Robot bağlantısı kapalı patron. Açmak için: robot aç";
+  if (rest === "kapat" || rest === "kapa") { robot.acik = false; robotKaydet(); return "Robot bağlantısı kapatıldı."; }
+  if (rest === "ac" || rest === "aktif") { robot.acik = true; robotKaydet(); return "Robot bağlantısı açıldı."; }
+  if (!robot.acik) return "Robot bağlantısı kapalı. Açmak için: robot aç";
 
   if (rest.startsWith("adres")) {
     let a = hamRest.replace(/^adres\s*/i, "").trim().replace(/\/+$/, "");
@@ -204,29 +204,29 @@ async function robotKomutu(soru, ham) {
     return "Robot adresi ayarlandı: " + a;
   }
   if (rest === "test" || rest === "durum") {
-    return (await robotGonder("/face", { id: YUZLER.mutlu, sure: 5 })) ? "Robot cevap verdi patron." : ulasilamadi;
+    return (await robotGonder("/face", { id: YUZLER.mutlu, sure: 5 })) ? "Robot cevap verdi." : ulasilamadi;
   }
   if (rest.startsWith("yuz")) {
     const ad = rest.replace(/^yuz\s*/, "").trim();
     const anahtar = Object.keys(YUZLER).find(k => ad === k || (k && ad.startsWith(k)));
-    if (!anahtar) return "Hangi yüz patron? Örnek: robot yüz mutlu";
-    return (await robotGonder("/face", { id: YUZLER[anahtar], sure: 20 })) ? "Robot yüzü değişti patron." : ulasilamadi;
+    if (!anahtar) return "Hangi yüz? Örnek: robot yüz mutlu";
+    return (await robotGonder("/face", { id: YUZLER[anahtar], sure: 20 })) ? "Robot yüzü değişti." : ulasilamadi;
   }
   if (rest.startsWith("mesaj")) {
     const m = trTemiz(hamRest.replace(/^mesaj\s*/i, "")).trim();
-    if (!m) return "Ne yazayım patron? Örnek: robot mesaj merhaba";
-    return (await robotGonder("/text", { msg: m.slice(0, 63), sure: 8 })) ? "Mesaj robota gitti patron." : ulasilamadi;
+    if (!m) return "Ne yazayım? Örnek: robot mesaj merhaba";
+    return (await robotGonder("/text", { msg: m.slice(0, 63), sure: 8 })) ? "Mesaj robota gitti." : ulasilamadi;
   }
   if (rest.startsWith("not")) {
     const m = trTemiz(hamRest.replace(/^not\s*/i, "")).trim();
-    if (!m) return "Ne yazayım patron? Örnek: robot not yarın toplantı var";
-    return (await robotGonder("/note", { msg: m.slice(0, 160) })) ? "Not robota gitti patron." : ulasilamadi;
+    if (!m) return "Ne yazayım? Örnek: robot not yarın toplantı var";
+    return (await robotGonder("/note", { msg: m.slice(0, 160) })) ? "Not robota gitti." : ulasilamadi;
   }
   if (rest.startsWith("sayfa")) {
     const ad = rest.replace(/^sayfa\s*/, "").trim();
     let id = /^\d$/.test(ad) ? parseInt(ad, 10) : SAYFALAR[Object.keys(SAYFALAR).find(k => ad.startsWith(k))];
-    if (id === undefined || id > 5) return "Hangi sayfa patron? yüz, saat, terazi, sıcaklık, veri veya not.";
-    return (await robotGonder("/page", { id })) ? "Robot sayfası değişti patron." : ulasilamadi;
+    if (id === undefined || id > 5) return "Hangi sayfa? yüz, saat, terazi, sıcaklık, veri veya not.";
+    return (await robotGonder("/page", { id })) ? "Robot sayfası değişti." : ulasilamadi;
   }
   return ROBOT_YARDIM;
 }
@@ -291,13 +291,13 @@ async function havaDurumu(sehir) {
   try {
     const g = await getJson("https://geocoding-api.open-meteo.com/v1/search?name=" +
       encodeURIComponent(sehir) + "&count=1&language=tr&format=json");
-    if (!g.results || !g.results.length) return "Şehri bulamadım patron.";
+    if (!g.results || !g.results.length) return "Şehri bulamadım.";
     const { latitude, longitude } = g.results[0];
     const w = await getJson("https://api.open-meteo.com/v1/forecast?latitude=" + latitude +
       "&longitude=" + longitude + "&current_weather=true");
-    return sehir + " şu an " + w.current_weather.temperature + " derece patron.";
+    return sehir + " şu an " + w.current_weather.temperature + " derece.";
   } catch (e) {
-    return "Hava durumu servisine ulaşılamadı patron.";
+    return "Hava durumu servisine ulaşılamadı.";
   }
 }
 
@@ -350,10 +350,10 @@ function matematik(soru) {
   try {
     const r = hesapla(s);
     if (!isFinite(r)) throw new Error("buyuk");
-    return "Sonuç: " + r.toLocaleString("tr-TR", { maximumFractionDigits: 4 }) + " patron.";
+    return "Sonuç: " + r.toLocaleString("tr-TR", { maximumFractionDigits: 4 }) + ".";
   } catch (e) {
-    if (e.message === "sifir") return "Sıfıra bölemem patron.";
-    return "Bu işlemi anlayamadım patron. Örnek: 25 çarpı 4";
+    if (e.message === "sifir") return "Sıfıra bölemem.";
+    return "Bu işlemi anlayamadım. Örnek: 25 çarpı 4";
   }
 }
 
@@ -383,26 +383,26 @@ const NOTLAR = "mark3_notlar";
 let notlar = depoOku(NOTLAR);
 function notKomutu(soru, ham) {
   if (/^(notlarımı|notları|tüm notları) sil/.test(soru)) {
-    notlar = []; depoYaz(NOTLAR, notlar); return "Tüm notlar silindi patron.";
+    notlar = []; depoYaz(NOTLAR, notlar); return "Tüm notlar silindi.";
   }
   const m = soru.match(/^not sil\s+(\d+)/);
   if (m) {
     const n = parseInt(m[1], 10);
-    if (n < 1 || n > notlar.length) return "Böyle bir not yok patron.";
+    if (n < 1 || n > notlar.length) return "Böyle bir not yok.";
     const s = notlar.splice(n - 1, 1)[0]; depoYaz(NOTLAR, notlar);
     return "Silindi: " + s;
   }
   if (soru.startsWith("notlarım") || soru.startsWith("notları")) {
-    if (!notlar.length) return "Hiç notun yok patron.";
+    if (!notlar.length) return "Hiç notun yok.";
     return notlar.map((n, i) => (i + 1) + ". " + n).join("\n");
   }
   if (/^not (al|ekle)/.test(soru)) {
     const metin = ham.trim().replace(/^not\s+(al|ekle)\s*:?\s*/i, "");
-    if (!metin) return "Ne yazayım patron? Örnek: not al süt al";
-    if (notlar.length >= 200) return "Not defteri dolu patron, bazılarını silmelisin.";
+    if (!metin) return "Ne yazayım? Örnek: not al süt al";
+    if (notlar.length >= 200) return "Not defteri dolu, bazılarını silmelisin.";
     notlar.push(metin); depoYaz(NOTLAR, notlar);
     robotGonder("/note", { msg: trTemiz(metin).slice(0, 160) });   // robotun not sayfasına da gönder
-    return "Not alındı patron.";
+    return "Not alındı.";
   }
   return null;
 }
@@ -413,18 +413,18 @@ let hatirlar = depoOku(HAT);
 const BIRIM = { saniye: 1e3, sn: 1e3, dakika: 6e4, dk: 6e4, saat: 36e5 };
 function hatirlatKomutu(soru) {
   if (soru.includes("hatırlatıcı")) {
-    if (soru.includes("sil")) { hatirlar = []; depoYaz(HAT, hatirlar); return "Hatırlatıcılar silindi patron."; }
-    if (!hatirlar.length) return "Bekleyen hatırlatıcı yok patron.";
+    if (soru.includes("sil")) { hatirlar = []; depoYaz(HAT, hatirlar); return "Hatırlatıcılar silindi."; }
+    if (!hatirlar.length) return "Bekleyen hatırlatıcı yok.";
     return hatirlar.map(h => saatStr(h.zaman) + " - " + h.metin).join("\n");
   }
   const m = soru.match(/(\d+)\s*(saniye|sn|dakika|dk|saat)/);
-  if (!m) return "Ne kadar süre sonra patron? Örnek: 10 dakika sonra su içmemi hatırlat";
+  if (!m) return "Ne kadar süre sonra? Örnek: 10 dakika sonra su içmemi hatırlat";
   const ms = parseInt(m[1], 10) * BIRIM[m[2]];
-  if (ms > 7 * 864e5) return "En fazla 7 gün sonrasına kurabilirim patron.";
+  if (ms > 7 * 864e5) return "En fazla 7 gün sonrasına kurabilirim.";
   const metin = soru.replace(m[0], " ").split(/\s+/)
     .filter(w => w && !["sonra", "bana", "beni"].includes(w) && !w.startsWith("hatırlat")).join(" ") || "zamanı geldi";
   hatirlar.push({ zaman: Date.now() + ms, metin }); depoYaz(HAT, hatirlar);
-  return "Tamam patron, " + m[0] + " sonra hatırlatacağım. Uygulama açık kalmalı.";
+  return "Tamam, " + m[0] + " sonra hatırlatacağım. Uygulama açık kalmalı.";
 }
 function hatirlatKontrol() {
   if (!$("kilit").hidden || !hatirlar.length) return;
@@ -455,9 +455,9 @@ async function dovizKomutu(soru) {
   const a = soru.match(/(\d+(?:[.,]\d+)?)/);
   const n = a ? parseFloat(a[1].replace(",", ".")) : 1;
   const t = await kurlar();
-  if (!t) return "Döviz servisine ulaşılamadı patron.";
+  if (!t) return "Döviz servisine ulaşılamadı.";
   const tl = x => x.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
-  if (k) return n + " " + k + " şu an yaklaşık " + tl(n / t[PARA[k]]) + " lira patron.";
+  if (k) return n + " " + k + " şu an yaklaşık " + tl(n / t[PARA[k]]) + " lira.";
   return ["dolar", "euro", "sterlin"].map(w => "1 " + w + " = " + tl(1 / t[PARA[w]]) + " lira").join("\n");
 }
 
@@ -505,7 +505,7 @@ const YARDIM = [
   "araştır <konu>  ·  araştır rastgele  ·  tamamını oku  ·  devamını oku  ·  dur",
   "ayet söyle  ·  ayet 2:255  ·  saat kaç  ·  bugün tarih ne",
   "dolar kaç  ·  100 euro kaç lira  ·  döviz",
-  "not al <metin>  ·  notlarım  ·  not sil 2  ·  notları sil",
+  "not al <metin>  ·  notlarım  ·  notları oku  ·  not oku 2  ·  not sil 2  ·  notları sil",
   "10 dakika sonra su içmemi hatırlat  ·  hatırlatıcılarım",
   "robot yüz mutlu  ·  robot mesaj <metin>  ·  robot not <metin>  ·  robot yardım",
   "geçmişi sil  ·  sessiz  ·  sesli  ·  pin değiştir"
@@ -538,16 +538,16 @@ function parcala(m, max) {
   return out;
 }
 async function makaleOku(bastan) {
-  if (!sonMakale) return konus("Önce bir konu araştırmalısın patron. Örnek: araştır ay");
+  if (!sonMakale) return konus("Önce bir konu araştırmalısın. Örnek: araştır ay");
   if (!sonMakale.parcalar) {
     ekle("Makale getiriliyor...", "sys", false);
     try { sonMakale.parcalar = parcala(makaleTemizle(await wikiTam(sonMakale.baslik)), 600); }
-    catch (e) { return konus("Wikipedia servisine ulaşılamadı patron."); }
-    if (!sonMakale.parcalar.length) return konus("Makale metni boş geldi patron.");
+    catch (e) { return konus("Wikipedia servisine ulaşılamadı."); }
+    if (!sonMakale.parcalar.length) return konus("Makale metni boş geldi.");
   }
   const m = sonMakale;
   if (bastan) m.i = 0;
-  if (m.i >= m.parcalar.length) return konus("Makalenin sonuna geldik patron. Baştan okumak için: tamamını oku");
+  if (m.i >= m.parcalar.length) return konus("Makalenin sonuna geldik. Baştan okumak için: tamamını oku");
   if (!sesAcik || !("speechSynthesis" in window)) { // ses kapalıysa her seferde bir bölüm
     ekle(m.parcalar[m.i++], "bot");
     return ekle("(" + m.i + "/" + m.parcalar.length + ") Sonraki bölüm için: devamını oku", "sys");
@@ -563,6 +563,38 @@ async function makaleOku(bastan) {
     const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith("tr"));
     if (v) u.voice = v;
     u.onend = sonraki;
+    u.onerror = () => { if (no === okuNo) okuyor = false; };
+    aktifUtt = u;
+    speechSynthesis.speak(u);
+  };
+  sonraki();
+}
+
+// --- Notları tek tek okuma ---
+function notlariOku(sira) {
+  if (!notlar.length) return konus("Hiç notun yok.");
+  let idx = notlar.map((_, i) => i);
+  if (sira) {
+    if (sira < 1 || sira > notlar.length) return konus("Böyle bir not yok.");
+    idx = [sira - 1];
+  }
+  if (!sesAcik || !("speechSynthesis" in window)) {   // ses kapalıysa hepsi ekrana yazılır
+    idx.forEach(i => ekle((i + 1) + ". not: " + notlar[i], "bot"));
+    return;
+  }
+  const no = ++okuNo; okuyor = true;
+  let k = 0;
+  const sonraki = () => {
+    if (no !== okuNo || !okuyor) return;
+    if (k >= idx.length) { okuyor = false; return; }
+    const i = idx[k++];
+    const t = (i + 1) + ". not: " + notlar[i];
+    ekle(t, "bot");
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = "tr-TR";
+    const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith("tr"));
+    if (v) u.voice = v;
+    u.onend = () => setTimeout(sonraki, 700);   // notlar arasında kısa bekleme
     u.onerror = () => { if (no === okuNo) okuyor = false; };
     aktifUtt = u;
     speechSynthesis.speak(u);
@@ -613,7 +645,7 @@ function seslendir(metin) { // sadece Türkçe meal okunur
 async function ayetSoyle(istek) {
   const ref = istek === "random" ? String(Math.floor(Math.random() * 6236) + 1) : istek;
   const d = await ayetGetir(ref);
-  if (!d) return konus(istek === "random" ? "Ayet servisine ulaşılamadı patron." : "Bu ayeti bulamadım ya da servise ulaşılamadı patron.");
+  if (!d) return konus(istek === "random" ? "Ayet servisine ulaşılamadı." : "Bu ayeti bulamadım ya da servise ulaşılamadı.");
   const ar = d.find(x => x.edition.identifier === "quran-uthmani") || d[0];
   const tr = d.find(x => x !== ar) || d[1];
   ayetEkle(ar.text, tr.text, "Kur'an " + ar.surah.number + ":" + ar.numberInSurah + " · " + ar.surah.englishName +
@@ -631,7 +663,7 @@ async function isle(ham) {
     if (!/^\d{4,12}$/.test(yeni)) return konus("PIN 4 ile 12 rakamdan oluşmalı. Tekrar denemek için pin değiştir yaz.");
     const o = await ozet(yeni);
     try { localStorage.setItem("hizir_pin", o); } catch (e) {}
-    return konus("PIN değişti patron.");
+    return konus("PIN değişti.");
   }
   if (soru === "geçmişi sil" || soru === "sohbeti temizle") {
     gecmis = []; depoYaz(GECMIS, gecmis); log.textContent = "";
@@ -640,7 +672,7 @@ async function isle(ham) {
   ekle(ham.trim(), "me");
   if (soru === "pin değiştir") {
     bekleyen = { tip: "pin" }; input.type = "password";
-    return konus("Yeni PIN'i yaz patron.");
+    return konus("Yeni PIN'i yaz.");
   }
 
   if (bekleyen && bekleyen.tip === "sehir") {
@@ -648,7 +680,7 @@ async function isle(ham) {
   }
   if (bekleyen && bekleyen.tip === "ogren") {
     const s = bekleyen.soru; bekleyen = null;
-    if (ham.trim()) { hafiza[s] = ham.trim(); hafizaKaydet(hafiza); konus("Öğrendim patron."); }
+    if (ham.trim()) { hafiza[s] = ham.trim(); hafizaKaydet(hafiza); konus("Öğrendim."); }
     return;
   }
   if (soru === "sessiz" || soru === "sesli") {
@@ -658,27 +690,31 @@ async function isle(ham) {
   if (/^robot(\s|$)/.test(soru)) return konus(await robotKomutu(soru, ham));
   if (soru.includes("hava durumu")) {
     const sehir = soru.replace("hava durumu", "").trim();
-    if (!sehir) { bekleyen = { tip: "sehir" }; return konus("Hangi şehir patron?"); }
+    if (!sehir) { bekleyen = { tip: "sehir" }; return konus("Hangi şehir?"); }
     return konus(await havaDurumu(sehir));
   }
   if (soru === "yardım" || soru === "komutlar") return ekle(YARDIM, "bot");
   if (["dur", "sus", "yeter", "durdur"].includes(soru)) {
     okumaDurdur();
-    return ekle("Durdum patron. Kaldığın yerden devam için: devamını oku", "sys");
+    return ekle("Durdum. Kaldığın yerden devam için: devamını oku", "sys");
   }
   if (/^(tamamını|makaleyi|hepsini|baştan) oku/.test(soru)) return makaleOku(true);
   if (/^(devamını oku|devam oku|devam)$/.test(soru)) return makaleOku(false);
   const ay = ayetIstegi(soru);
   if (ay) return ayetSoyle(ay);
-  if (soru.includes("hesap makinesi")) { hmAc(); return konus("Hesap makinesi açıldı patron."); }
+  if (soru.includes("hesap makinesi")) { hmAc(); return konus("Hesap makinesi açıldı."); }
+  const nOku = soru.match(/^(?:notlarımı|notlarım|notları|tüm notları|notlar)\s*(?:tek tek\s*)?(?:oku|dinle)/);
+  if (nOku) return notlariOku(0);
+  const nTek = soru.match(/^not\s*(?:oku|dinle)\s*(\d+)/) || soru.match(/^not\s+(\d+)\s*(?:oku|dinle)/);
+  if (nTek) return notlariOku(parseInt(nTek[1], 10));
   const nt = notKomutu(soru, ham);
   if (nt) return konus(nt);
   if (soru.includes("hatırlat")) return konus(hatirlatKomutu(soru));
   const dv = await dovizKomutu(soru);
   if (dv) return konus(dv);
-  if (soru.includes("saat") && !/\d/.test(soru)) return konus("Saat " + saatStr(Date.now()) + " patron.");
+  if (soru.includes("saat") && !/\d/.test(soru)) return konus("Saat " + saatStr(Date.now()) + ".");
   if (/tarih|günlerden|hangi gün/.test(soru)) {
-    return konus(new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " patron.");
+    return konus(new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + ".");
   }
   if (soru.includes("hesapla") || (soru.includes("kaç") && /\d/.test(soru))) {
     return konus(matematik(soru));
@@ -689,16 +725,16 @@ async function isle(ham) {
       if (!konu || konu.includes("rastgele") || konu.includes("random")) konu = await rastgeleKonu();
       konus(konu + " araştırılıyor.");
       const ozet = await wikiOzet(konu);
-      konus(ozet || "Bu konuda bilgi bulunamadı patron.");
+      konus(ozet || "Bu konuda bilgi bulunamadı.");
       if (ozet) ekle("Tamamını dinlemek için: tamamını oku. Durdurmak için: dur. Kaldığın yerden: devamını oku.", "sys");
       return;
     } catch (e) {
-      return konus("Wikipedia servisine ulaşılamadı patron.");
+      return konus("Wikipedia servisine ulaşılamadı.");
     }
   }
   if (Object.prototype.hasOwnProperty.call(hafiza, soru)) return konus(hafiza[soru]);
   bekleyen = { tip: "ogren", soru };
-  konus("Bunu bilmiyorum patron. Cevabı nedir?");
+  konus("Bunu bilmiyorum. Cevabı nedir?");
 }
 
 $("f").addEventListener("submit", e => {
