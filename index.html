@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mark 3">
+<meta name="apple-mobile-web-app-title" content="HIZIR">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1f3a5f">
 <link rel="apple-touch-icon" id="icon" href="">
-<title>Mark 3 Asistan</title>
+<title>HIZIR Asistan</title>
 <style>
 :root{
   --bg:#eef2f6; --surface:#ffffff; --ink:#1b2a3a; --muted:#5d6e80;
@@ -78,13 +78,13 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--accent); outlin
 </head>
 <body>
 <div id="kilit">
-  <h1>Mark 3</h1>
+  <h1>HIZIR</h1>
   <input id="pin" type="password" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="PIN" aria-label="PIN">
   <button id="kb" type="button" class="ac">Aç</button>
   <p id="kmsg" role="alert"></p>
 </div>
 <header>
-  <h1>Mark 3</h1>
+  <h1>HIZIR</h1>
   <div class="hb">
     <button id="hmb" type="button" class="pill">Hesap</button>
     <button id="ses" type="button" aria-pressed="true">Ses açık</button>
@@ -114,7 +114,7 @@ try {
   const g = c.getContext("2d");
   g.fillStyle = "#1f3a5f"; g.fillRect(0, 0, 180, 180);
   g.fillStyle = "#ffffff"; g.font = "bold 92px -apple-system, sans-serif";
-  g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("M3", 90, 94);
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("H", 90, 94);
   $("icon").href = c.toDataURL("image/png");
 } catch (e) {}
 
@@ -231,11 +231,25 @@ async function robotKomutu(soru, ham) {
   return ROBOT_YARDIM;
 }
 
+// --- Yardımcılar (depo) ---
+function depoOku(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } }
+function depoYaz(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+// --- Mesaj geçmişi (bu telefondaki tarayıcıda saklanır) ---
+const GECMIS = "hizir_gecmis";
+let gecmis = depoOku(GECMIS);
+function gecmisKaydet(kayit) {
+  gecmis.push(kayit);
+  if (gecmis.length > 150) gecmis = gecmis.slice(-150);   // son 150 mesaj tutulur
+  depoYaz(GECMIS, gecmis);
+}
+
 // --- Mesaj ve ses ---
-function ekle(metin, sinif) {
+function ekle(metin, sinif, kaydet = true) {
   const d = document.createElement("div");
   d.className = "m " + sinif; d.textContent = metin;
   log.appendChild(d); log.scrollTop = log.scrollHeight;
+  if (kaydet) gecmisKaydet({ m: metin, s: sinif });
 }
 function konus(metin) {
   ekle(metin, "bot");
@@ -362,8 +376,6 @@ async function wikiOzet(konu) {
 }
 
 // --- Yardımcılar ---
-function depoOku(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } }
-function depoYaz(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function saatStr(ms) { return new Date(ms).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
 // --- Notlar ---
@@ -496,7 +508,7 @@ const YARDIM = [
   "not al <metin>  ·  notlarım  ·  not sil 2  ·  notları sil",
   "10 dakika sonra su içmemi hatırlat  ·  hatırlatıcılarım",
   "robot yüz mutlu  ·  robot mesaj <metin>  ·  robot not <metin>  ·  robot yardım",
-  "sessiz  ·  sesli  ·  pin değiştir"
+  "geçmişi sil  ·  sessiz  ·  sesli  ·  pin değiştir"
 ].join("\n");
 
 // --- Wikipedia makalesini tam okuma ---
@@ -528,7 +540,7 @@ function parcala(m, max) {
 async function makaleOku(bastan) {
   if (!sonMakale) return konus("Önce bir konu araştırmalısın patron. Örnek: araştır ay");
   if (!sonMakale.parcalar) {
-    ekle("Makale getiriliyor...", "sys");
+    ekle("Makale getiriliyor...", "sys", false);
     try { sonMakale.parcalar = parcala(makaleTemizle(await wikiTam(sonMakale.baslik)), 600); }
     catch (e) { return konus("Wikipedia servisine ulaşılamadı patron."); }
     if (!sonMakale.parcalar.length) return konus("Makale metni boş geldi patron.");
@@ -578,7 +590,7 @@ function ayetIstegi(soru) {
       (/söyle|oku|ver|getir|rastgele/.test(soru) && !/\d/.test(soru))) return "random";
   return null;
 }
-function ayetEkle(ar, tr, ref) {
+function ayetEkle(ar, tr, ref, kaydet = true) {
   const d = document.createElement("div");
   d.className = "m bot ayet";
   const a = document.createElement("p"); a.className = "ar"; a.lang = "ar"; a.dir = "rtl"; a.textContent = ar;
@@ -586,6 +598,7 @@ function ayetEkle(ar, tr, ref) {
   const r = document.createElement("div"); r.className = "ref"; r.textContent = ref;
   d.append(a, t, r);
   log.appendChild(d); log.scrollTop = log.scrollHeight;
+  if (kaydet) gecmisKaydet({ ar, tr, ref });
 }
 function seslendir(metin) { // sadece Türkçe meal okunur
   if (!sesAcik || !("speechSynthesis" in window)) return;
@@ -617,8 +630,12 @@ async function isle(ham) {
     const yeni = ham.trim();
     if (!/^\d{4,12}$/.test(yeni)) return konus("PIN 4 ile 12 rakamdan oluşmalı. Tekrar denemek için pin değiştir yaz.");
     const o = await ozet(yeni);
-    try { localStorage.setItem("mark3_pin", o); } catch (e) {}
+    try { localStorage.setItem("hizir_pin", o); } catch (e) {}
     return konus("PIN değişti patron.");
+  }
+  if (soru === "geçmişi sil" || soru === "sohbeti temizle") {
+    gecmis = []; depoYaz(GECMIS, gecmis); log.textContent = "";
+    return ekle("Sohbet geçmişi silindi.", "sys", false);
   }
   ekle(ham.trim(), "me");
   if (soru === "pin değiştir") {
@@ -694,12 +711,12 @@ $("f").addEventListener("submit", e => {
 });
 
 // --- PIN kilidi (sadece meraklıları durdurur; gerçek güvenlik değildir) ---
-const PIN_OZET = "476d836897202ec4fd5ed3f1d258f0ad2c5015dc93546b3a8adc3074cad0c4e6";
+const PIN_OZET = "1709095273c5939065646407f8d2e17c887c1554224676e3af5ee34bdcf0368a";
 async function ozet(p) {
-  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("mark3:" + p));
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hizir:" + p));
   return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
 }
-function yerelOzet() { try { return localStorage.getItem("mark3_pin"); } catch (e) { return null; } }
+function yerelOzet() { try { return localStorage.getItem("hizir_pin"); } catch (e) { return null; } }
 let hata = 0, kilitBitis = 0;
 async function kilitAc() {
   const msg = $("kmsg");
@@ -715,8 +732,10 @@ async function kilitAc() {
 $("kb").addEventListener("click", kilitAc);
 $("pin").addEventListener("keydown", e => { if (e.key === "Enter") kilitAc(); });
 
-ekle("Evinize hoş geldiniz patron. Sistemler aktif.", "bot");
-ekle("Ses, ilk mesajını gönderince açılır. Komutlar için yardım yaz.", "sys");
+// --- Açılış: önce kayıtlı geçmiş, sonra karşılama (karşılama kaydedilmez) ---
+gecmis.forEach(k => k.ar ? ayetEkle(k.ar, k.tr, k.ref, false) : ekle(k.m, k.s, false));
+ekle("Ben Hızır, size nasıl yardımcı olabilirim?", "bot", false);
+ekle("Ses, ilk mesajını gönderince açılır. Komutlar için yardım yaz.", "sys", false);
 </script>
 </body>
 </html>
