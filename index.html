@@ -132,7 +132,7 @@ const hafiza = hafizaYukle();
 //  ROBOT (ESP32) — yüz, mesaj, not, sayfa komutları
 // =====================================================
 const ROBOT_ANAHTAR = "mark3_robot";
-const robot = { acik: true, adres: "http://robot.local" };
+const robot = { acik: true, adres: location.protocol === "http:" ? location.origin : "http://robot.local" };
 try { Object.assign(robot, JSON.parse(localStorage.getItem(ROBOT_ANAHTAR)) || {}); } catch (e) {}
 function robotKaydet() { try { localStorage.setItem(ROBOT_ANAHTAR, JSON.stringify(robot)); } catch (e) {} }
 
@@ -748,16 +748,52 @@ $("f").addEventListener("submit", e => {
 
 // --- PIN kilidi (sadece meraklıları durdurur; gerçek güvenlik değildir) ---
 const PIN_OZET = "1709095273c5939065646407f8d2e17c887c1554224676e3af5ee34bdcf0368a";
+function sha256(str) { // http sayfalarda crypto.subtle olmadığı için yedek
+  const bytes = new TextEncoder().encode(str);
+  const rr = (x, n) => (x >>> n) | (x << (32 - n));
+  const K = [], H = [];
+  for (let p = 2, n = 0; n < 64; p++) {
+    let asal = true;
+    for (let d = 2; d * d <= p; d++) if (p % d === 0) { asal = false; break; }
+    if (!asal) continue;
+    if (n < 8) H[n] = (Math.pow(p, 1 / 2) % 1 * 4294967296) | 0;
+    K[n++] = (Math.pow(p, 1 / 3) % 1 * 4294967296) | 0;
+  }
+  const l = bytes.length, nb = ((l + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(nb); buf.set(bytes); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(nb - 8, Math.floor(l * 8 / 4294967296)); dv.setUint32(nb - 4, (l * 8) >>> 0);
+  const w = new Array(64);
+  for (let o = 0; o < nb; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rr(w[i - 15], 7) ^ rr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rr(w[i - 2], 17) ^ rr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
 async function ozet(p) {
-  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hizir:" + p));
-  return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+  const s = "hizir:" + p;
+  if (window.crypto && crypto.subtle) {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+  }
+  return sha256(s);
 }
 function yerelOzet() { try { return localStorage.getItem("hizir_pin"); } catch (e) { return null; } }
 let hata = 0, kilitBitis = 0;
 async function kilitAc() {
   const msg = $("kmsg");
   if (Date.now() < kilitBitis) { msg.textContent = "Biraz bekle: " + Math.ceil((kilitBitis - Date.now()) / 1000) + " sn"; return; }
-  if (!window.crypto || !crypto.subtle) { msg.textContent = "Bu tarayıcı PIN kontrolünü desteklemiyor (https gerekir)."; return; }
   const o = await ozet($("pin").value.trim());
   $("pin").value = "";
   if (o === (yerelOzet() || PIN_OZET)) { $("kilit").hidden = true; msg.textContent = ""; input.focus(); return; }
